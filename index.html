@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>에이전트 룸</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+:root{
+  --bg:#f4f5f1; --panel:#fff; --line:#e4e7df; --ink:#1f2a22; --muted:#6b756d;
+  --green:#1f5a3a; --green2:#2f7a50; --mint:#e3f2e7; --mint2:#cfe9d6;
+  --yellow:#ffe066; --blue:#e7f0fb; --blueink:#2c5a8c; --warn:#fff4d6; --warnink:#8a6a10;
+  --r:14px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font-family:Pretendard,system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:14px}
+button{font-family:inherit;cursor:pointer}
+input,select,textarea{font-family:inherit;font-size:14px}
+.app{display:grid;grid-template-columns:190px 230px 1fr 270px;gap:12px;height:100vh;padding:12px}
+.side{background:var(--panel);border-radius:var(--r);padding:16px 10px;display:flex;flex-direction:column}
+.brand{display:flex;align-items:center;gap:8px;font-size:18px;font-weight:700;padding:4px 8px 18px}
+.nav button{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;padding:10px 12px;border-radius:12px;font-size:14px;color:var(--ink);text-align:left}
+.nav button.on{background:var(--mint)}
+.nav button:hover{background:#f0f4ee}
+.side .foot{margin-top:auto;font-size:12px;color:var(--muted);padding:8px}
+.side .foot button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:5px 8px;font-size:12px;margin:3px 3px 0 0}
+.card{background:var(--panel);border-radius:var(--r);border:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.card-h{display:flex;align-items:center;justify-content:space-between;padding:14px 14px 10px}
+.card-h h2{margin:0;font-size:16px}
+.pill{border:0;background:var(--green);color:#fff;border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600}
+.pill.ghost{background:#fff;color:var(--ink);border:1px solid var(--line)}
+.rooms{overflow:auto;padding:0 8px 8px}
+.room{border:2px solid transparent;border-radius:12px;padding:10px;margin-bottom:6px;cursor:pointer}
+.room:hover{background:#f7f9f5}
+.room.on{border-color:var(--green)}
+.room .t{display:flex;justify-content:space-between;font-weight:700}
+.room .t small{font-weight:400;color:var(--muted)}
+.room .repo{font-size:12px;color:var(--muted);margin:3px 0}
+.room .last{display:flex;justify-content:space-between;gap:6px;font-size:12px;color:#444}
+.room .last span:first-child{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.badge{background:#eceee8;border-radius:999px;padding:1px 8px;font-size:11px;white-space:nowrap}
+.chat-h{display:flex;justify-content:space-between;align-items:flex-start;padding:14px 16px;border-bottom:1px solid var(--line)}
+.chat-h h2{margin:0;font-size:17px}
+.chat-h p{margin:3px 0 0;font-size:12px;color:var(--muted)}
+.repo-tag{background:var(--mint);color:var(--green);border-radius:999px;padding:5px 10px;font-size:12px;font-weight:600;white-space:nowrap}
+.msgs{flex:1;overflow:auto;padding:14px 16px;display:flex;flex-direction:column;gap:12px;min-height:0}
+.m{display:flex;gap:10px;max-width:85%}
+.m.me{align-self:flex-end;flex-direction:row-reverse}
+.av{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;flex:none}
+.m .who{font-size:12px;font-weight:700;margin-bottom:4px}
+.m .who span{font-weight:400;color:var(--muted);margin-left:4px}
+.m.me .who{text-align:right}
+.bub{background:#fff;border:1px solid var(--line);border-radius:12px;padding:9px 12px;line-height:1.55;white-space:pre-wrap;word-break:break-word}
+.m.me .bub{background:var(--yellow);border-color:#f0d24c}
+.ts{font-size:11px;color:var(--muted);margin-top:4px}
+.m.me .ts{text-align:right}
+.tag{display:inline-block;font-size:11px;border-radius:6px;padding:1px 6px;margin-left:6px;font-weight:600}
+.tag.paste{background:var(--warn);color:var(--warnink)}
+.sys{align-self:center;background:var(--blue);color:var(--blueink);border-radius:10px;padding:7px 12px;font-size:12.5px;max-width:90%;text-align:center}
+.req{align-self:center;background:#fff;border:1px dashed #b9c7bb;border-radius:12px;padding:9px 12px;font-size:12.5px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;max-width:95%}
+.req.done{opacity:.55}
+.mini{border:1px solid var(--line);background:#fff;border-radius:8px;padding:4px 9px;font-size:12px}
+.mini.g{background:var(--green);color:#fff;border-color:var(--green)}
+.att img{max-width:220px;border-radius:8px;display:block;margin-top:6px}
+.att a{color:var(--green2)}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:8px 12px 4px}
+.chip{border:0;background:var(--mint);color:var(--green);border-radius:999px;padding:5px 10px;font-size:12px;font-weight:600;white-space:nowrap}
+.chip.off{background:#eee;color:#999}
+.composer{display:flex;gap:8px;padding:8px 12px;align-items:flex-end}
+.icon-btn{width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:#fff;font-size:16px;flex:none}
+.composer textarea{flex:1;border:1px solid var(--line);border-radius:12px;padding:9px 12px;resize:none;height:40px;max-height:120px}
+.send{border:1px solid var(--line);background:#fff;border-radius:12px;padding:0 14px;height:40px;font-weight:600}
+.speaker{display:flex;align-items:center;gap:8px;padding:0 14px 12px;font-size:12px}
+.speaker select{border:1px solid var(--line);border-radius:8px;padding:5px 8px;min-width:150px}
+.tabs{display:flex;background:#eef1ea;border-radius:999px;margin:12px;padding:3px}
+.tabs button{flex:1;border:0;background:none;border-radius:999px;padding:7px;font-size:13px}
+.tabs button.on{background:var(--green);color:#fff;font-weight:700}
+.tab-body{overflow:auto;padding:0 12px 12px;flex:1;min-height:0}
+.hint{font-size:12px;color:var(--muted);margin:0 0 10px}
+.p{display:flex;align-items:center;gap:8px;padding:7px 0}
+.p .nm{flex:1;min-width:0}
+.p .nm b{display:block;font-size:13.5px}
+.p .nm small{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.p.off .nm b{color:#aaa}
+.st{display:inline-block;font-size:10.5px;border-radius:6px;padding:1px 6px;margin-right:4px;background:var(--mint);color:var(--green)}
+.st.manual{background:#e8eef9;color:#3b5c99}
+.st.off{background:#eee;color:#999}
+.sw{width:36px;height:20px;border-radius:999px;background:#ccc;position:relative;border:0;flex:none}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:.15s}
+.sw.on{background:var(--green2)}
+.sw.on::after{left:18px}
+.x{border:0;background:none;color:#5c7a62;font-size:15px}
+.wide{width:100%;margin-top:10px;border:1px solid var(--line);background:#fff;border-radius:999px;padding:9px;font-weight:600}
+.task{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:8px;font-size:12.5px}
+.task .top{display:flex;justify-content:space-between;gap:6px;margin-bottom:4px}
+.task select{font-size:11px;border:1px solid var(--line);border-radius:6px}
+.task .acts{display:flex;gap:6px;margin-top:6px}
+.asset{display:flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:7px;margin-bottom:7px;font-size:12.5px}
+.asset img{width:38px;height:38px;object-fit:cover;border-radius:6px}
+.asset .ic{width:38px;height:38px;border-radius:6px;background:#f0f2ec;display:grid;place-items:center}
+.asset .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.page{grid-column:2 / 5;overflow:auto;padding:20px 24px}
+.page h2{margin:0 0 6px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin-top:16px}
+.acard{border:1px solid var(--line);border-radius:12px;padding:14px;background:#fff}
+.acard .row{display:flex;gap:8px;align-items:center}
+.acard p{margin:8px 0;font-size:12.5px;color:var(--muted)}
+.empty{color:var(--muted);text-align:center;padding:40px 10px;font-size:13px}
+.modal-bg{position:fixed;inset:0;background:rgba(20,30,22,.35);display:none;place-items:center;z-index:50;padding:16px}
+.modal-bg.on{display:grid}
+.modal{background:#fff;border-radius:16px;padding:20px;width:min(460px,100%);max-height:90vh;overflow:auto}
+.modal h3{margin:0 0 12px}
+.modal label{display:block;font-size:12px;color:var(--muted);margin:10px 0 4px}
+.modal input,.modal select,.modal textarea{width:100%;border:1px solid var(--line);border-radius:10px;padding:9px 10px}
+.modal textarea{min-height:140px;resize:vertical}
+.modal .btns{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1f2a22;color:#fff;padding:9px 16px;border-radius:999px;font-size:13px;opacity:0;transition:.2s;pointer-events:none;z-index:60}
+.toast.on{opacity:1}
+.mobile-bar{display:none}
+@media (max-width:1100px){
+  .app{grid-template-columns:64px 210px 1fr}
+  .side .brand span,.nav button span,.side .foot{display:none}
+  .right{position:fixed;right:12px;top:12px;bottom:12px;width:290px;z-index:40;box-shadow:0 10px 40px rgba(0,0,0,.15);display:none}
+  .right.open{display:flex}
+  .page{grid-column:2 / 4}
+  .mobile-bar{display:inline-block}
+}
+@media (max-width:760px){
+  .app{grid-template-columns:1fr;grid-template-rows:auto auto 1fr;height:auto;min-height:100vh}
+  .side{flex-direction:row;padding:6px;align-items:center}
+  .side .brand{padding:4px 8px}
+  .nav{display:flex}
+  .rooms-card .rooms{display:flex;gap:6px;overflow-x:auto}
+  .room{min-width:180px}
+  .chat{height:80vh}
+  .page{grid-column:1}
+}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <aside class="side">
+    <div class="brand">💬 <span>에이전트 룸</span></div>
+    <nav class="nav">
+      <button data-view="chat">💭 <span>채팅방</span></button>
+      <button data-view="agents">🧑‍💼 <span>계정과 에이전트</span></button>
+      <button data-view="assets">📁 <span>에셋 보관함</span></button>
+    </nav>
+    <div class="foot">
+      데이터는 이 브라우저에만 저장됩니다.<br>
+      <button id="exportBtn">내보내기</button><button id="importBtn">가져오기</button><button id="resetBtn">초기화</button>
+      <input type="file" id="importFile" accept="application/json" hidden>
+    </div>
+  </aside>
+  <div id="main" style="display:contents"></div>
+</div>
+
+<div class="modal-bg" id="modalBg"><div class="modal" id="modal"></div></div>
+<div class="toast" id="toast"></div>
+<input type="file" id="fileIn" hidden>
+<input type="file" id="imgIn" accept="image/*" hidden>
+
+<script>
+const KEY='agent-room-v1';
+const CONN={github:'GitHub 자동 연결',connector:'커넥터 연결',manual:'수동 전달'};
+const COLORS=['#fde7d6','#e3f2e7','#ece6fb','#e2edfb','#fdf2c9','#fbe1ea','#dff3f1'];
+const uid=()=>Math.random().toString(36).slice(2,10);
+const now=()=>Date.now();
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function seed(){
+  const a=(name,role,conn,i)=>({id:uid(),name,role,conn,color:COLORS[i%COLORS.length]});
+  const agents=[
+    a('Claude Ultra','설계·코드 리뷰','github',0),
+    a('GPT 비즈니스 2','프론트엔드 구현','github',1),
+    a('Lovable','백엔드 개발과 검토','connector',2),
+    a('메타 뮤즈','아침저녁 PR, 검사, 승인 요청 정리','manual',3),
+    a('vooy','디자인 검토','manual',4),
+  ];
+  const [c,g,l,mm,v]=agents;
+  const t=now();
+  const r1={id:uid(),name:'쇼핑몰 관리자',repo:'sage/shop-admin',desc:'쇼핑몰 관리자 화면 개발',agentIds:agents.map(x=>x.id),off:[],messages:[],tasks:[],assets:[]};
+  r1.messages=[
+    {id:uid(),from:c.id,text:'결제 내역 필터 PR을 재검토했습니다. 통과입니다.',ts:t-3600e3},
+    {id:uid(),from:l.id,text:'백엔드 연결을 확인했습니다. 결제 테이블 조회 조건과 맞습니다.',ts:t-3500e3},
+    {id:uid(),type:'sys',text:'PR #41이 모든 검토를 통과했습니다. 머지만 남았습니다.',ts:t-3400e3},
+  ];
+  const task={id:uid(),agentId:mm.id,text:'@메타 뮤즈 이 기능 업데이트 공지 문구 초안 써줘.',status:'완료',ts:t-1200e3};
+  r1.messages.push({id:uid(),from:'me',text:task.text,ts:t-1200e3});
+  r1.messages.push({id:uid(),type:'req',agentId:mm.id,taskId:task.id,ts:t-1199e3});
+  r1.messages.push({id:uid(),from:mm.id,text:'초안입니다. "결제 내역을 기간, 상태, 결제 수단으로 골라 볼 수 있게 되었습니다."',pasted:true,ts:t-1100e3});
+  r1.tasks.push(task);
+  r1.tasks.push({id:uid(),agentId:g.id,text:'결제 내역 화면 모바일 레이아웃 정리',status:'진행',ts:t-900e3});
+  const r2={id:uid(),name:'에이전트 룸',repo:'sage/agent-room',desc:'이 서비스 자체 개발',agentIds:[c.id,l.id,v.id],off:[],messages:[
+    {id:uid(),from:c.id,text:'검토했습니다. 한도 도달 시 안내 문구가 필요합니다.',ts:t-7200e3}],tasks:[],assets:[]};
+  const r3={id:uid(),name:'랜딩 페이지',repo:'',desc:'',agentIds:[],off:[],messages:[],tasks:[],assets:[]};
+  return {me:'heero913',agents,rooms:[r1,r2,r3],cur:r1.id,view:'chat',tab:'people',speaker:'me'};
+}
+
+let S;
+try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){S=null}
+if(!S||!S.rooms)S=seed();
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('브라우저 저장 공간이 부족합니다. 큰 이미지를 지워 주세요.')}}
+
+const room=()=>S.rooms.find(r=>r.id===S.cur)||S.rooms[0];
+const agent=id=>S.agents.find(a=>a.id===id);
+const isOn=(r,id)=>!r.off.includes(id);
+function ago(ts){const d=(now()-ts)/1000;if(d<60)return'방금';if(d<3600)return Math.floor(d/60)+'분 전';if(d<86400)return Math.floor(d/3600)+'시간 전';return Math.floor(d/86400)+'일 전'}
+function fmt(ts){const d=new Date(ts);return `${d.getMonth()+1}월 ${d.getDate()}일 ${d.getHours()<12?'오전':'오후'} ${((d.getHours()+11)%12)+1}:${String(d.getMinutes()).padStart(2,'0')}`}
+function avatar(a){if(!a)return '<div class="av" style="background:#1f5a3a;color:#fff">'+esc(S.me[0]?.toUpperCase()||'나')+'</div>';return `<div class="av" style="background:${a.color};color:#355">${esc([...a.name][0])}</div>`}
+function toast(t){const el=document.getElementById('toast');el.textContent=t;el.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('on'),1800)}
+
+/* ---------- render ---------- */
+function render(){
+  document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('on',b.dataset.view===S.view));
+  const main=document.getElementById('main');
+  if(S.view==='agents')main.innerHTML=agentsPage();
+  else if(S.view==='assets')main.innerHTML=assetsPage();
+  else main.innerHTML=roomsCol()+chatCol()+rightCol();
+  if(S.view==='chat'){const m=document.getElementById('msgs');if(m)m.scrollTop=m.scrollHeight;}
+}
+
+function roomsCol(){
+  const list=[...S.rooms].sort((a,b)=>lastTs(b)-lastTs(a)).map(r=>{
+    const last=[...r.messages].reverse().find(m=>m.text);
+    const open=r.tasks.filter(t=>t.status!=='완료').length;
+    return `<div class="room ${r.id===S.cur?'on':''}" data-room="${r.id}">
+      <div class="t">${esc(r.name)}<small>${last?ago(last.ts):''}</small></div>
+      <div class="repo">🔗 ${r.repo?esc(r.repo):'레포 연결 전'}</div>
+      <div class="last"><span>${last?esc(last.text):'아직 대화가 없습니다'}</span>${open?`<span class="badge">작업 ${open}</span>`:''}</div>
+    </div>`}).join('');
+  return `<section class="card rooms-card"><div class="card-h"><h2>프로젝트 채팅방</h2><button class="pill" data-act="newRoom">새 방</button></div><div class="rooms">${list}</div></section>`;
+}
+const lastTs=r=>r.messages.length?r.messages[r.messages.length-1].ts:0;
+
+function chatCol(){
+  const r=room(); if(!r)return '<section class="card chat"><div class="empty">방을 만들어 주세요.</div></section>';
+  const onCount=r.agentIds.filter(id=>isOn(r,id)).length+1;
+  const msgs=r.messages.map(m=>msgHtml(r,m)).join('')||'<div class="empty">@이름으로 에이전트를 불러 일을 시켜 보세요.</div>';
+  const chips=r.agentIds.map(id=>{const a=agent(id);return a?`<button class="chip ${isOn(r,id)?'':'off'}" data-mention="${esc(a.name)}">@${esc(a.name)}</button>`:''}).join('');
+  const opts=`<option value="me">나</option>`+r.agentIds.map(id=>{const a=agent(id);return a?`<option value="${id}" ${S.speaker===id?'selected':''}>${esc(a.name)}</option>`:''}).join('');
+  return `<section class="card chat">
+    <div class="chat-h"><div><h2>${esc(r.name)}</h2><p>${esc(r.desc||'설명 없음')} · 켜진 참여자 ${onCount}명</p></div>
+      <div style="display:flex;gap:6px;align-items:center">
+        <span class="repo-tag" data-act="editRoom" style="cursor:pointer">🔗 ${r.repo?esc(r.repo):'레포 연결'}</span>
+        <button class="pill ghost mobile-bar" data-act="toggleRight">참여자</button>
+      </div></div>
+    <div class="msgs" id="msgs">${msgs}</div>
+    <div class="chips">${chips}</div>
+    <div class="composer">
+      <button class="icon-btn" title="파일 첨부" data-act="file">📁</button>
+      <button class="icon-btn" title="이미지 첨부" data-act="img">🖼️</button>
+      <textarea id="input" placeholder="@로 불러 일을 시키세요 (Enter 보내기, Shift+Enter 줄바꿈)"></textarea>
+      <button class="send" data-act="send">➤ 보내기</button>
+    </div>
+    <div class="speaker">말하는 사람 <select id="speaker">${opts.replace(`value="me"`,`value="me" ${S.speaker==='me'?'selected':''}`)}</select></div>
+  </section>`;
+}
+
+function msgHtml(r,m){
+  if(m.type==='sys')return `<div class="sys">ℹ️ ${esc(m.text)}</div>`;
+  if(m.type==='req'){
+    const a=agent(m.agentId),t=r.tasks.find(x=>x.id===m.taskId);
+    if(!a)return '';
+    const done=t&&t.status==='완료';
+    const how=a.conn==='manual'?'수동 전달':a.conn==='github'?'GitHub 연결 전이라 수동 전달':'커넥터 연결 전이라 수동 전달';
+    return `<div class="req ${done?'done':''}">📨 <b>${esc(a.name)}</b>에게 요청 · ${done?'답 받음':how}
+      ${done?'':`<button class="mini" data-act="copyPrompt" data-task="${m.taskId}">요청문 복사</button><button class="mini g" data-act="paste" data-task="${m.taskId}">답 붙여넣기</button>`}</div>`;
+  }
+  const me=m.from==='me', a=me?null:agent(m.from);
+  const name=me?esc(S.me):esc(a?a.name:'(삭제된 에이전트)');
+  const role=a&&a.role?`<span>${esc(a.role)}</span>`:'';
+  const att=m.asset?attHtml(r.assets.find(x=>x.id===m.asset)):'';
+  return `<div class="m ${me?'me':''}">${avatar(a)}<div>
+    <div class="who">${name}${role}${m.pasted?'<span class="tag paste">붙여 넣은 답</span>':''}</div>
+    <div class="bub">${highlight(esc(m.text||''))}${att}</div>
+    <div class="ts">${fmt(m.ts)}</div></div></div>`;
+}
+function highlight(html){
+  const names=S.agents.map(a=>esc(a.name)).sort((x,y)=>y.length-x.length);
+  names.forEach(n=>{html=html.split('@'+n).join(`<b style="color:#1f5a3a">@${n}</b>`)});
+  return html;
+}
+function attHtml(as){
+  if(!as)return '';
+  if(as.type==='image'&&as.data)return `<div class="att"><img src="${as.data}" alt="${esc(as.name)}"></div>`;
+  if(as.type==='link')return `<div class="att">🔗 <a href="${esc(as.data)}" target="_blank" rel="noopener">${esc(as.name)}</a></div>`;
+  return `<div class="att">📄 ${esc(as.name)}</div>`;
+}
+
+function rightCol(){
+  const r=room(); if(!r)return '';
+  let body='';
+  if(S.tab==='people'){
+    const me=`<div class="p">${avatar(null)}<div class="nm"><b>${esc(S.me)}</b></div><span class="repo-tag" style="padding:3px 9px">나</span></div>`;
+    const ps=r.agentIds.map(id=>{const a=agent(id);if(!a)return'';const on=isOn(r,id);
+      return `<div class="p ${on?'':'off'}">${avatar(a)}<div class="nm"><b>${esc(a.name)}</b><small><span class="st ${on?(a.conn==='manual'?'manual':''):'off'}">${on?(a.conn==='manual'?'스스로 확인':'사용 가능'):'꺼짐'}</span>${CONN[a.conn]}</small></div>
+      <button class="sw ${on?'on':''}" data-act="toggle" data-id="${id}" title="켜기/끄기"></button>
+      <button class="x" data-act="remove" data-id="${id}" title="방에서 빼기">✕</button></div>`}).join('');
+    body=`<p class="hint">이 방에서 쓸 참여자만 켜 두세요. 꺼진 참여자는 불러도 답하지 않습니다.</p>${me}${ps}<button class="wide" data-act="invite">👤 참여자 초대</button>`;
+  }else if(S.tab==='tasks'){
+    const ts=[...r.tasks].sort((a,b)=>b.ts-a.ts).map(t=>{const a=agent(t.agentId);
+      return `<div class="task"><div class="top"><b>${esc(a?a.name:'?')}</b>
+        <select data-act="status" data-task="${t.id}">${['대기','진행','완료'].map(s=>`<option ${t.status===s?'selected':''}>${s}</option>`).join('')}</select></div>
+        <div>${esc(t.text)}</div><div class="ts">${fmt(t.ts)}</div>
+        ${t.status!=='완료'?`<div class="acts"><button class="mini" data-act="copyPrompt" data-task="${t.id}">요청문 복사</button><button class="mini g" data-act="paste" data-task="${t.id}">답 붙여넣기</button></div>`:''}
+        </div>`}).join('');
+    body=`<p class="hint">@멘션으로 부르면 작업이 자동으로 생깁니다.</p>${ts||'<div class="empty">작업이 없습니다.</div>'}<button class="wide" data-act="newTask">＋ 작업 직접 추가</button>`;
+  }else{
+    body=`<p class="hint">이 방에 첨부한 파일·이미지·링크입니다.</p>${r.assets.map(assetRow).join('')||'<div class="empty">에셋이 없습니다.</div>'}<button class="wide" data-act="addLink">🔗 링크 추가</button>`;
+  }
+  return `<section class="card right ${S.rightOpen?'open':''}">
+    <div class="tabs">${[['people','참여자'],['tasks','작업'],['assets','에셋']].map(([k,l])=>`<button class="${S.tab===k?'on':''}" data-tab="${k}">${l}</button>`).join('')}</div>
+    <div class="tab-body">${body}</div></section>`;
+}
+function assetRow(as,roomName){
+  const ic=as.type==='image'&&as.data?`<img src="${as.data}" alt="">`:`<div class="ic">${as.type==='link'?'🔗':'📄'}</div>`;
+  const nm=as.type==='link'?`<a href="${esc(as.data)}" target="_blank" rel="noopener">${esc(as.name)}</a>`:esc(as.name);
+  return `<div class="asset">${ic}<div class="nm">${nm}<div class="ts">${typeof roomName==='string'?esc(roomName)+' · ':''}${fmt(as.ts)}</div></div><button class="x" data-act="delAsset" data-id="${as.id}">✕</button></div>`;
+}
+
+function agentsPage(){
+  const cards=S.agents.map(a=>{const used=S.rooms.filter(r=>r.agentIds.includes(a.id)).length;
+    return `<div class="acard"><div class="row">${avatar(a)}<b style="flex:1">${esc(a.name)}</b><span class="st ${a.conn==='manual'?'manual':''}">${CONN[a.conn]}</span></div>
+      <p>${esc(a.role||'역할 없음')}<br>참여 중인 방 ${used}개</p>
+      <div class="row"><button class="mini" data-act="editAgent" data-id="${a.id}">수정</button><button class="mini" data-act="delAgent" data-id="${a.id}">삭제</button></div></div>`}).join('');
+  return `<section class="card page"><h2>계정과 에이전트</h2>
+    <p class="hint">여기서 등록한 에이전트를 각 방에 초대합니다. 지금 시안에서는 모든 연결 방식이 '요청문 복사 → 답 붙여넣기'로 동작하며, API·GitHub 자동 호출은 다음 단계에서 붙입니다.</p>
+    <div class="row" style="display:flex;gap:8px;align-items:center"><label style="font-size:13px">내 이름</label>
+      <input id="meName" value="${esc(S.me)}" style="border:1px solid var(--line);border-radius:8px;padding:6px 9px"></div>
+    <div class="grid">${cards}<div class="acard" style="display:grid;place-items:center;border-style:dashed"><button class="pill" data-act="newAgent">＋ 에이전트 추가</button></div></div></section>`;
+}
+function assetsPage(){
+  const all=S.rooms.flatMap(r=>r.assets.map(a=>({a,r:r.name}))).sort((x,y)=>y.a.ts-x.a.ts);
+  return `<section class="card page"><h2>에셋 보관함</h2><p class="hint">모든 방의 첨부 파일·이미지·링크를 모아 봅니다.</p>
+    <div style="max-width:640px;margin-top:14px">${all.map(x=>assetRow(x.a,x.r)).join('')||'<div class="empty">아직 에셋이 없습니다.</div>'}</div></section>`;
+}
+
+/* ---------- actions ---------- */
+function mentions(r,text){
+  const list=r.agentIds.map(agent).filter(Boolean).sort((x,y)=>y.name.length-x.name.length);
+  const found=[];let t=text;
+  list.forEach(a=>{if(t.includes('@'+a.name)){found.push(a);t=t.split('@'+a.name).join(' ')}});
+  return found;
+}
+function send(){
+  const el=document.getElementById('input');const text=el.value.trim();if(!text)return;
+  const r=room();const sp=document.getElementById('speaker').value;S.speaker=sp;
+  if(sp!=='me'){
+    r.messages.push({id:uid(),from:sp,text,ts:now(),pasted:true});
+  }else{
+    r.messages.push({id:uid(),from:'me',text,ts:now()});
+    mentions(r,text).forEach(a=>{
+      if(!isOn(r,a.id)){r.messages.push({id:uid(),type:'sys',text:`${a.name}는 꺼져 있어 답하지 않습니다.`,ts:now()});return}
+      const t={id:uid(),agentId:a.id,text,status:'대기',ts:now()};r.tasks.push(t);
+      r.messages.push({id:uid(),type:'req',agentId:a.id,taskId:t.id,ts:now()});
+    });
+  }
+  save();render();document.getElementById('input')?.focus();
+}
+function buildPrompt(r,t){
+  const a=agent(t.agentId);
+  const recent=r.messages.filter(m=>m.text&&m.type!=='sys').slice(-12).map(m=>{
+    const who=m.from==='me'?S.me:(agent(m.from)?.name||'?');return `${who}: ${m.text}`}).join('\n');
+  return `당신은 "${a?.name}"(${a?.role||'역할 미정'})입니다. 프로젝트 "${r.name}"${r.repo?` (저장소 ${r.repo})`:''}의 팀 채팅방에서 다른 AI·사람과 함께 일하고 있습니다.
+
+[최근 대화]
+${recent}
+
+[나에게 온 요청]
+${t.text}
+
+위 맥락을 참고해 요청에 답해 주세요. 답만 간결하게 써 주세요.`;
+}
+async function copy(text){
+  try{await navigator.clipboard.writeText(text);toast('요청문을 복사했습니다. 해당 AI에 붙여 넣으세요.')}
+  catch(e){const ta=document.createElement('textarea');ta.value=text;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');toast('요청문을 복사했습니다.')}catch(_){toast('복사 실패')}ta.remove()}
+}
+
+function modal(html){document.getElementById('modal').innerHTML=html;document.getElementById('modalBg').classList.add('on');setTimeout(()=>document.querySelector('#modal input,#modal textarea')?.focus(),30)}
+function closeModal(){document.getElementById('modalBg').classList.remove('on')}
+const val=id=>document.getElementById(id)?.value.trim()||'';
+
+function agentForm(a){
+  a=a||{name:'',role:'',conn:'manual'};
+  modal(`<h3>${a.id?'에이전트 수정':'에이전트 추가'}</h3>
+    <label>이름 (@멘션에 쓰입니다)</label><input id="fName" value="${esc(a.name)}" placeholder="예: Claude Ultra">
+    <label>역할</label><input id="fRole" value="${esc(a.role)}" placeholder="예: 코드 리뷰">
+    <label>연결 방식</label><select id="fConn">${Object.entries(CONN).map(([k,v])=>`<option value="${k}" ${a.conn===k?'selected':''}>${v}</option>`).join('')}</select>
+    <div class="btns"><button class="pill ghost" data-act="close">취소</button><button class="pill" data-act="saveAgent" data-id="${a.id||''}">저장</button></div>`);
+}
+
+document.addEventListener('click',async e=>{
+  const nav=e.target.closest('[data-view]');if(nav){S.view=nav.dataset.view;save();render();return}
+  const rm=e.target.closest('[data-room]');if(rm){S.cur=rm.dataset.room;S.speaker='me';save();render();return}
+  const tb=e.target.closest('[data-tab]');if(tb){S.tab=tb.dataset.tab;save();render();return}
+  const ch=e.target.closest('[data-mention]');if(ch){const el=document.getElementById('input');el.value=(el.value?el.value.replace(/\s*$/,' '):'')+'@'+ch.dataset.mention+' ';el.focus();return}
+  if(e.target.id==='modalBg'){closeModal();return}
+  const b=e.target.closest('[data-act]');if(!b)return;
+  const act=b.dataset.act, r=room();
+  switch(act){
+    case 'send':send();break;
+    case 'close':closeModal();break;
+    case 'toggleRight':S.rightOpen=!S.rightOpen;render();break;
+    case 'newRoom':modal(`<h3>새 방</h3><label>방 이름</label><input id="fName" placeholder="예: 학급 홈페이지">
+      <label>설명</label><input id="fDesc" placeholder="예: 메인 화면 개발">
+      <label>깃허브 저장소 (선택)</label><input id="fRepo" placeholder="owner/repo">
+      <div class="btns"><button class="pill ghost" data-act="close">취소</button><button class="pill" data-act="saveRoom">만들기</button></div>`);break;
+    case 'editRoom':modal(`<h3>방 설정</h3><label>방 이름</label><input id="fName" value="${esc(r.name)}">
+      <label>설명</label><input id="fDesc" value="${esc(r.desc||'')}">
+      <label>깃허브 저장소</label><input id="fRepo" value="${esc(r.repo||'')}" placeholder="owner/repo">
+      <div class="btns"><button class="pill ghost" data-act="delRoom">방 삭제</button><span style="flex:1"></span><button class="pill ghost" data-act="close">취소</button><button class="pill" data-act="saveRoom" data-id="${r.id}">저장</button></div>`);break;
+    case 'saveRoom':{const name=val('fName');if(!name){toast('방 이름을 입력하세요');return}
+      if(b.dataset.id){Object.assign(r,{name,desc:val('fDesc'),repo:val('fRepo')})}
+      else{const n={id:uid(),name,desc:val('fDesc'),repo:val('fRepo'),agentIds:[],off:[],messages:[],tasks:[],assets:[]};S.rooms.push(n);S.cur=n.id;S.tab='people'}
+      closeModal();save();render();break}
+    case 'delRoom':if(confirm(`"${r.name}" 방을 삭제할까요? 대화와 작업이 모두 지워집니다.`)){S.rooms=S.rooms.filter(x=>x.id!==r.id);S.cur=S.rooms[0]?.id;closeModal();save();render()}break;
+    case 'toggle':{const id=b.dataset.id;r.off=r.off.includes(id)?r.off.filter(x=>x!==id):[...r.off,id];save();render();break}
+    case 'remove':r.agentIds=r.agentIds.filter(x=>x!==b.dataset.id);r.off=r.off.filter(x=>x!==b.dataset.id);save();render();break;
+    case 'invite':{const rest=S.agents.filter(a=>!r.agentIds.includes(a.id));
+      modal(`<h3>참여자 초대</h3>${rest.length?rest.map(a=>`<label style="display:flex;gap:8px;align-items:center;color:var(--ink);font-size:14px"><input type="checkbox" value="${a.id}" style="width:auto"> ${esc(a.name)} <span class="st ${a.conn==='manual'?'manual':''}">${CONN[a.conn]}</span></label>`).join(''):'<p class="hint">초대할 에이전트가 없습니다. 새로 추가해 보세요.</p>'}
+        <div class="btns"><button class="pill ghost" data-act="newAgentFromInvite">새 에이전트</button><span style="flex:1"></span><button class="pill ghost" data-act="close">취소</button><button class="pill" data-act="doInvite">초대</button></div>`);break}
+    case 'doInvite':document.querySelectorAll('#modal input[type=checkbox]:checked').forEach(c=>r.agentIds.push(c.value));closeModal();save();render();break;
+    case 'newAgentFromInvite':S._inviteAfter=true;agentForm();break;
+    case 'newAgent':agentForm();break;
+    case 'editAgent':agentForm(agent(b.dataset.id));break;
+    case 'saveAgent':{const name=val('fName');if(!name){toast('이름을 입력하세요');return}
+      if(S.agents.some(a=>a.name===name&&a.id!==b.dataset.id)){toast('같은 이름이 이미 있습니다');return}
+      if(b.dataset.id){Object.assign(agent(b.dataset.id),{name,role:val('fRole'),conn:val('fConn')})}
+      else{const a={id:uid(),name,role:val('fRole'),conn:val('fConn'),color:COLORS[S.agents.length%COLORS.length]};S.agents.push(a);if(S._inviteAfter&&r)r.agentIds.push(a.id)}
+      S._inviteAfter=false;closeModal();save();render();break}
+    case 'delAgent':{const a=agent(b.dataset.id);if(confirm(`"${a.name}"을(를) 삭제할까요? 모든 방에서 빠집니다.`)){S.agents=S.agents.filter(x=>x.id!==a.id);S.rooms.forEach(x=>{x.agentIds=x.agentIds.filter(i=>i!==a.id)});save();render()}break}
+    case 'copyPrompt':{const t=r.tasks.find(x=>x.id===b.dataset.task);if(t){copy(buildPrompt(r,t));if(t.status==='대기'){t.status='진행';save();render()}}break}
+    case 'paste':{const t=r.tasks.find(x=>x.id===b.dataset.task);const a=agent(t?.agentId);
+      modal(`<h3>${esc(a?.name||'')}의 답 붙여넣기</h3><p class="hint">${esc(t.text)}</p><textarea id="fAns" placeholder="받은 답을 붙여 넣으세요"></textarea>
+        <div class="btns"><button class="pill ghost" data-act="close">취소</button><button class="pill" data-act="savePaste" data-task="${t.id}">올리기</button></div>`);break}
+    case 'savePaste':{const t=r.tasks.find(x=>x.id===b.dataset.task);const ans=val('fAns');if(!ans){toast('답을 붙여 넣으세요');return}
+      r.messages.push({id:uid(),from:t.agentId,text:ans,ts:now(),pasted:true});t.status='완료';closeModal();save();render();break}
+    case 'newTask':{const opts=r.agentIds.map(id=>agent(id)).filter(Boolean).map(a=>`<option value="${a.id}">${esc(a.name)}</option>`).join('');
+      if(!opts){toast('먼저 참여자를 초대하세요');return}
+      modal(`<h3>작업 추가</h3><label>담당</label><select id="fWho">${opts}</select><label>내용</label><input id="fText">
+        <div class="btns"><button class="pill ghost" data-act="close">취소</button><button class="pill" data-act="saveTask">추가</button></div>`);break}
+    case 'saveTask':{const text=val('fText');if(!text)return;r.tasks.push({id:uid(),agentId:val('fWho'),text,status:'대기',ts:now()});closeModal();save();render();break}
+    case 'file':document.getElementById('fileIn').click();break;
+    case 'img':document.getElementById('imgIn').click();break;
+    case 'addLink':modal(`<h3>링크 추가</h3><label>이름</label><input id="fName" placeholder="예: 디자인 시안"><label>주소</label><input id="fUrl" placeholder="https://">
+      <div class="btns"><button class="pill ghost" data-act="close">취소</button><button class="pill" data-act="saveLink">추가</button></div>`);break;
+    case 'saveLink':{const url=val('fUrl');if(!/^https?:\/\//.test(url)){toast('http(s):// 로 시작하는 주소를 넣으세요');return}
+      const as={id:uid(),name:val('fName')||url,type:'link',data:url,ts:now()};r.assets.push(as);
+      r.messages.push({id:uid(),from:'me',text:'링크를 공유했습니다.',asset:as.id,ts:now()});closeModal();save();render();break}
+    case 'delAsset':{const id=b.dataset.id;S.rooms.forEach(x=>{x.assets=x.assets.filter(a=>a.id!==id)});save();render();break}
+  }
+});
+document.addEventListener('change',e=>{
+  if(e.target.dataset.act==='status'){const t=room().tasks.find(x=>x.id===e.target.dataset.task);t.status=e.target.value;save();render()}
+  if(e.target.id==='speaker'){S.speaker=e.target.value;save()}
+  if(e.target.id==='meName'){S.me=e.target.value.trim()||'나';save();toast('저장했습니다')}
+  if(e.target.id==='fileIn'||e.target.id==='imgIn'){const f=e.target.files[0];e.target.value='';if(!f)return;attach(f)}
+  if(e.target.id==='importFile'){const f=e.target.files[0];e.target.value='';if(!f)return;
+    f.text().then(t=>{const d=JSON.parse(t);if(!d.rooms||!d.agents)throw 0;S=d;save();render();toast('가져왔습니다')}).catch(()=>toast('올바른 파일이 아닙니다'))}
+});
+function attach(f){
+  const r=room();
+  const done=data=>{const as={id:uid(),name:f.name,type:f.type.startsWith('image/')?'image':'file',data,ts:now()};r.assets.push(as);
+    r.messages.push({id:uid(),from:'me',text:f.type.startsWith('image/')?'이미지를 올렸습니다.':'파일을 올렸습니다.',asset:as.id,ts:now()});save();render()};
+  if(f.type.startsWith('image/')&&f.size<1.5e6){const rd=new FileReader();rd.onload=()=>done(rd.result);rd.readAsDataURL(f)}
+  else{if(f.type.startsWith('image/'))toast('1.5MB가 넘는 이미지는 이름만 기록합니다');done(null)}
+}
+document.addEventListener('keydown',e=>{
+  if(e.target.id==='input'&&e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();send()}
+  if(e.key==='Escape')closeModal();
+});
+document.getElementById('exportBtn').onclick=()=>{const blob=new Blob([JSON.stringify(S,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='agent-room-backup.json';a.click();URL.revokeObjectURL(a.href)};
+document.getElementById('importBtn').onclick=()=>document.getElementById('importFile').click();
+document.getElementById('resetBtn').onclick=()=>{if(confirm('모든 데이터를 지우고 예시 상태로 되돌릴까요?')){S=seed();save();render()}};
+render();
+</script>
+</body>
+</html>
