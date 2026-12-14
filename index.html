@@ -163,7 +163,10 @@ input,select,textarea{font-family:inherit;font-size:14px}
 
 <script>
 const KEY='agent-room-v1';
-const CONN={github:'GitHub 자동 연결',connector:'커넥터 연결',manual:'수동 전달'};
+const CONN={api:'API 연결',github:'GitHub 자동 연결',manual:'수동 전달'};
+const PROV={anthropic:'Anthropic (Claude)',openai:'OpenAI (GPT)'};
+const DEF_MODEL={anthropic:'claude-sonnet-5-5',openai:'chat-latest'};
+let SRV={server:false,authed:false};
 const COLORS=['#fde7d6','#e3f2e7','#ece6fb','#e2edfb','#fdf2c9','#fbe1ea','#dff3f1'];
 const uid=()=>Math.random().toString(36).slice(2,10);
 const now=()=>Date.now();
@@ -172,9 +175,9 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 function seed(){
   const a=(name,role,conn,i)=>({id:uid(),name,role,conn,color:COLORS[i%COLORS.length]});
   const agents=[
-    a('Claude Ultra','설계·코드 리뷰','github',0),
-    a('GPT 비즈니스 2','프론트엔드 구현','github',1),
-    a('Lovable','백엔드 개발과 검토','connector',2),
+    {...a('Claude Ultra','설계·코드 리뷰','api',0),provider:'anthropic',model:DEF_MODEL.anthropic},
+    {...a('GPT 비즈니스 2','프론트엔드 구현','api',1),provider:'openai',model:DEF_MODEL.openai},
+    {...a('Lovable','저장소에서 코드 작업 (Claude Code)','github',2),mention:'@claude'},
     a('메타 뮤즈','아침저녁 PR, 검사, 승인 요청 정리','manual',3),
     a('vooy','디자인 검토','manual',4),
   ];
@@ -201,6 +204,9 @@ function seed(){
 let S;
 try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){S=null}
 if(!S||!S.rooms)S=seed();
+S.agents.forEach(a=>{if(a.conn==='connector'){a.conn='api';a.provider=a.provider||'anthropic'}
+  if(a.conn==='api'){a.provider=a.provider||'anthropic';a.model=a.model||DEF_MODEL[a.provider]}
+  if(a.conn==='github')a.mention=a.mention||'@claude'});
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('브라우저 저장 공간이 부족합니다. 큰 이미지를 지워 주세요.')}}
 
 const room=()=>S.rooms.find(r=>r.id===S.cur)||S.rooms[0];
@@ -264,9 +270,14 @@ function msgHtml(r,m){
     const a=agent(m.agentId),t=r.tasks.find(x=>x.id===m.taskId);
     if(!a)return '';
     const done=t&&t.status==='완료';
-    const how=a.conn==='manual'?'수동 전달':a.conn==='github'?'GitHub 연결 전이라 수동 전달':'커넥터 연결 전이라 수동 전달';
-    return `<div class="req ${done?'done':''}">📨 <b>${esc(a.name)}</b>에게 요청 · ${done?'답 받음':how}
-      ${done?'':`<button class="mini" data-act="copyPrompt" data-task="${m.taskId}">요청문 복사</button><button class="mini g" data-act="paste" data-task="${m.taskId}">답 붙여넣기</button>`}</div>`;
+    let how;
+    if(t&&t.working)how='⏳ 답을 쓰는 중…';
+    else if(t&&t.issueUrl)how=`GitHub <a href="${esc(t.issueUrl)}" target="_blank" rel="noopener">이슈 #${t.issueNumber}</a>에서 작업 중`;
+    else if(t&&t.error)how=`<span style="color:#b33">⚠️ ${esc(t.error)}</span> · 수동 전달로 진행`;
+    else how=a.conn==='manual'?'수동 전달':'서버 연결 전이라 수동 전달';
+    const btns=done||(t&&t.working)?'':(t&&t.issueUrl?`<button class="mini g" data-act="ghCheck" data-task="${m.taskId}">결과 확인</button>`:
+      `${a.conn!=='manual'?`<button class="mini" data-act="retry" data-task="${m.taskId}">다시 시도</button>`:''}<button class="mini" data-act="copyPrompt" data-task="${m.taskId}">요청문 복사</button><button class="mini g" data-act="paste" data-task="${m.taskId}">답 붙여넣기</button>`);
+    return `<div class="req ${done?'done':''}">📨 <b>${esc(a.name)}</b>에게 요청 · ${done?'답 받음':how} ${btns}</div>`;
   }
   const me=m.from==='me', a=me?null:agent(m.from);
   const name=me?esc(S.me):esc(a?a.name:'(삭제된 에이전트)');
@@ -295,7 +306,7 @@ function rightCol(){
   if(S.tab==='people'){
     const me=`<div class="p">${avatar(null)}<div class="nm"><b>${esc(S.me)}</b></div><span class="repo-tag" style="padding:3px 9px">나</span></div>`;
     const ps=r.agentIds.map(id=>{const a=agent(id);if(!a)return'';const on=isOn(r,id);
-      return `<div class="p ${on?'':'off'}">${avatar(a)}<div class="nm"><b>${esc(a.name)}</b><small><span class="st ${on?(a.conn==='manual'?'manual':''):'off'}">${on?(a.conn==='manual'?'스스로 확인':'사용 가능'):'꺼짐'}</span>${CONN[a.conn]}</small></div>
+      return `<div class="p ${on?'':'off'}">${avatar(a)}<div class="nm"><b>${esc(a.name)}</b><small><span class="st ${on?(a.conn==='manual'?'manual':''):'off'}">${on?(a.conn==='manual'?'스스로 확인':(ready(a)?'사용 가능':'연결 전')):'꺼짐'}</span>${CONN[a.conn]}</small></div>
       <button class="sw ${on?'on':''}" data-act="toggle" data-id="${id}" title="켜기/끄기"></button>
       <button class="x" data-act="remove" data-id="${id}" title="방에서 빼기">✕</button></div>`}).join('');
     body=`<p class="hint">이 방에서 쓸 참여자만 켜 두세요. 꺼진 참여자는 불러도 답하지 않습니다.</p>${me}${ps}<button class="wide" data-act="invite">👤 참여자 초대</button>`;
@@ -304,7 +315,8 @@ function rightCol(){
       return `<div class="task"><div class="top"><b>${esc(a?a.name:'?')}</b>
         <select data-act="status" data-task="${t.id}">${['대기','진행','완료'].map(s=>`<option ${t.status===s?'selected':''}>${s}</option>`).join('')}</select></div>
         <div>${esc(t.text)}</div><div class="ts">${fmt(t.ts)}</div>
-        ${t.status!=='완료'?`<div class="acts"><button class="mini" data-act="copyPrompt" data-task="${t.id}">요청문 복사</button><button class="mini g" data-act="paste" data-task="${t.id}">답 붙여넣기</button></div>`:''}
+        ${t.issueUrl?`<div class="ts"><a href="${esc(t.issueUrl)}" target="_blank" rel="noopener">GitHub 이슈 #${t.issueNumber}</a></div>`:''}
+        ${t.status!=='완료'&&!t.working?(t.issueUrl?`<div class="acts"><button class="mini g" data-act="ghCheck" data-task="${t.id}">결과 확인</button></div>`:`<div class="acts"><button class="mini" data-act="copyPrompt" data-task="${t.id}">요청문 복사</button><button class="mini g" data-act="paste" data-task="${t.id}">답 붙여넣기</button></div>`):''}
         </div>`}).join('');
     body=`<p class="hint">@멘션으로 부르면 작업이 자동으로 생깁니다.</p>${ts||'<div class="empty">작업이 없습니다.</div>'}<button class="wide" data-act="newTask">＋ 작업 직접 추가</button>`;
   }else{
@@ -322,12 +334,14 @@ function assetRow(as,roomName){
 
 function agentsPage(){
   const cards=S.agents.map(a=>{const used=S.rooms.filter(r=>r.agentIds.includes(a.id)).length;
-    return `<div class="acard"><div class="row">${avatar(a)}<b style="flex:1">${esc(a.name)}</b><span class="st ${a.conn==='manual'?'manual':''}">${CONN[a.conn]}</span></div>
-      <p>${esc(a.role||'역할 없음')}<br>참여 중인 방 ${used}개</p>
+    const detail=a.conn==='api'?`${PROV[a.provider]||a.provider} · ${esc(a.model||'')}`:a.conn==='github'?`저장소 이슈에서 ${esc(a.mention||'@claude')} 호출`:'요청문 복사 → 답 붙여넣기';
+    return `<div class="acard"><div class="row">${avatar(a)}<b style="flex:1">${esc(a.name)}</b><span class="st ${a.conn==='manual'?'manual':(ready(a)?'':'off')}">${CONN[a.conn]}</span></div>
+      <p>${esc(a.role||'역할 없음')}<br>${detail}<br>참여 중인 방 ${used}개</p>
       <div class="row"><button class="mini" data-act="editAgent" data-id="${a.id}">수정</button><button class="mini" data-act="delAgent" data-id="${a.id}">삭제</button></div></div>`}).join('');
   return `<section class="card page"><h2>계정과 에이전트</h2>
-    <p class="hint">여기서 등록한 에이전트를 각 방에 초대합니다. 지금 시안에서는 모든 연결 방식이 '요청문 복사 → 답 붙여넣기'로 동작하며, API·GitHub 자동 호출은 다음 단계에서 붙입니다.</p>
-    <div class="row" style="display:flex;gap:8px;align-items:center"><label style="font-size:13px">내 이름</label>
+    <p class="hint">여기서 등록한 에이전트를 각 방에 초대합니다. API 연결은 서버가 직접 AI를 부르고, GitHub 자동 연결은 방에 연결된 저장소에 이슈를 만들어 @claude 같은 봇에게 넘깁니다. 수동 전달은 요청문을 복사해 직접 전달합니다.</p>
+    ${serverCard()}
+    <div class="row" style="display:flex;gap:8px;align-items:center;margin-top:14px"><label style="font-size:13px">내 이름</label>
       <input id="meName" value="${esc(S.me)}" style="border:1px solid var(--line);border-radius:8px;padding:6px 9px"></div>
     <div class="grid">${cards}<div class="acard" style="display:grid;place-items:center;border-style:dashed"><button class="pill" data-act="newAgent">＋ 에이전트 추가</button></div></div></section>`;
 }
@@ -355,6 +369,7 @@ function send(){
       if(!isOn(r,a.id)){r.messages.push({id:uid(),type:'sys',text:`${a.name}는 꺼져 있어 답하지 않습니다.`,ts:now()});return}
       const t={id:uid(),agentId:a.id,text,status:'대기',ts:now()};r.tasks.push(t);
       r.messages.push({id:uid(),type:'req',agentId:a.id,taskId:t.id,ts:now()});
+      if(a.conn!=='manual')dispatch(r,t);
     });
   }
   save();render();document.getElementById('input')?.focus();
@@ -383,13 +398,19 @@ function closeModal(){document.getElementById('modalBg').classList.remove('on')}
 const val=id=>document.getElementById(id)?.value.trim()||'';
 
 function agentForm(a){
-  a=a||{name:'',role:'',conn:'manual'};
+  a=a||{name:'',role:'',conn:'api',provider:'anthropic',model:DEF_MODEL.anthropic,mention:'@claude'};
   modal(`<h3>${a.id?'에이전트 수정':'에이전트 추가'}</h3>
     <label>이름 (@멘션에 쓰입니다)</label><input id="fName" value="${esc(a.name)}" placeholder="예: Claude Ultra">
-    <label>역할</label><input id="fRole" value="${esc(a.role)}" placeholder="예: 코드 리뷰">
+    <label>역할 (AI에게 주는 지시로도 쓰입니다)</label><input id="fRole" value="${esc(a.role)}" placeholder="예: 꼼꼼한 코드 리뷰어">
     <label>연결 방식</label><select id="fConn">${Object.entries(CONN).map(([k,v])=>`<option value="${k}" ${a.conn===k?'selected':''}>${v}</option>`).join('')}</select>
+    <div id="fApi"><label>제공사</label><select id="fProv">${Object.entries(PROV).map(([k,v])=>`<option value="${k}" ${a.provider===k?'selected':''}>${v}</option>`).join('')}</select>
+      <label>모델 ID</label><input id="fModel" value="${esc(a.model||DEF_MODEL[a.provider||'anthropic'])}"></div>
+    <div id="fGh"><label>깃허브에서 부를 이름</label><input id="fMention" value="${esc(a.mention||'@claude')}" placeholder="@claude 또는 @codex">
+      <p class="hint" style="margin-top:6px">방에 연결된 저장소에 이슈를 만들고 이 이름을 부릅니다. 저장소에 해당 봇(예: Claude Code 액션)이 설치되어 있어야 합니다.</p></div>
     <div class="btns"><button class="pill ghost" data-act="close">취소</button><button class="pill" data-act="saveAgent" data-id="${a.id||''}">저장</button></div>`);
+  syncAgentForm();
 }
+function syncAgentForm(){const c=val('fConn');const x=document.getElementById('fApi'),y=document.getElementById('fGh');if(x)x.style.display=c==='api'?'':'none';if(y)y.style.display=c==='github'?'':'none'}
 
 document.addEventListener('click',async e=>{
   const nav=e.target.closest('[data-view]');if(nav){S.view=nav.dataset.view;save();render();return}
@@ -427,11 +448,17 @@ document.addEventListener('click',async e=>{
     case 'editAgent':agentForm(agent(b.dataset.id));break;
     case 'saveAgent':{const name=val('fName');if(!name){toast('이름을 입력하세요');return}
       if(S.agents.some(a=>a.name===name&&a.id!==b.dataset.id)){toast('같은 이름이 이미 있습니다');return}
-      if(b.dataset.id){Object.assign(agent(b.dataset.id),{name,role:val('fRole'),conn:val('fConn')})}
-      else{const a={id:uid(),name,role:val('fRole'),conn:val('fConn'),color:COLORS[S.agents.length%COLORS.length]};S.agents.push(a);if(S._inviteAfter&&r)r.agentIds.push(a.id)}
+      const f={name,role:val('fRole'),conn:val('fConn'),provider:val('fProv'),model:val('fModel')||DEF_MODEL[val('fProv')],mention:(val('fMention')||'@claude').replace(/^([^@])/,'@$1')};
+      if(b.dataset.id){Object.assign(agent(b.dataset.id),f)}
+      else{const a={id:uid(),...f,color:COLORS[S.agents.length%COLORS.length]};S.agents.push(a);if(S._inviteAfter&&r)r.agentIds.push(a.id)}
       S._inviteAfter=false;closeModal();save();render();break}
     case 'delAgent':{const a=agent(b.dataset.id);if(confirm(`"${a.name}"을(를) 삭제할까요? 모든 방에서 빠집니다.`)){S.agents=S.agents.filter(x=>x.id!==a.id);S.rooms.forEach(x=>{x.agentIds=x.agentIds.filter(i=>i!==a.id)});save();render()}break}
     case 'copyPrompt':{const t=r.tasks.find(x=>x.id===b.dataset.task);if(t){copy(buildPrompt(r,t));if(t.status==='대기'){t.status='진행';save();render()}}break}
+    case 'retry':{const t=r.tasks.find(x=>x.id===b.dataset.task);if(t){t.error='';dispatch(r,t);render()}break}
+    case 'ghCheck':{const t=r.tasks.find(x=>x.id===b.dataset.task);if(t)ghCheck(r,t,true);break}
+    case 'login':loginForm();break;
+    case 'doLogin':doLogin();break;
+    case 'logout':await fetch('/api/login',{method:'DELETE'}).catch(()=>{});await loadStatus();render();break;
     case 'paste':{const t=r.tasks.find(x=>x.id===b.dataset.task);const a=agent(t?.agentId);
       modal(`<h3>${esc(a?.name||'')}의 답 붙여넣기</h3><p class="hint">${esc(t.text)}</p><textarea id="fAns" placeholder="받은 답을 붙여 넣으세요"></textarea>
         <div class="btns"><button class="pill ghost" data-act="close">취소</button><button class="pill" data-act="savePaste" data-task="${t.id}">올리기</button></div>`);break}
@@ -453,6 +480,8 @@ document.addEventListener('click',async e=>{
   }
 });
 document.addEventListener('change',e=>{
+  if(e.target.id==='fConn'){syncAgentForm();return}
+  if(e.target.id==='fProv'){const m=document.getElementById('fModel');if(m&&Object.values(DEF_MODEL).includes(m.value))m.value=DEF_MODEL[e.target.value];return}
   if(e.target.dataset.act==='status'){const t=room().tasks.find(x=>x.id===e.target.dataset.task);t.status=e.target.value;save();render()}
   if(e.target.id==='speaker'){S.speaker=e.target.value;save()}
   if(e.target.id==='meName'){S.me=e.target.value.trim()||'나';save();toast('저장했습니다')}
@@ -469,11 +498,89 @@ function attach(f){
 }
 document.addEventListener('keydown',e=>{
   if(e.target.id==='input'&&e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();send()}
+  if(e.target.id==='fPw'&&e.key==='Enter'){e.preventDefault();doLogin()}
   if(e.key==='Escape')closeModal();
 });
 document.getElementById('exportBtn').onclick=()=>{const blob=new Blob([JSON.stringify(S,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='agent-room-backup.json';a.click();URL.revokeObjectURL(a.href)};
 document.getElementById('importBtn').onclick=()=>document.getElementById('importFile').click();
 document.getElementById('resetBtn').onclick=()=>{if(confirm('모든 데이터를 지우고 예시 상태로 되돌릴까요?')){S=seed();save();render()}};
+
+/* ---------- server ---------- */
+function ready(a){
+  if(a.conn==='api')return SRV.authed&&!!SRV[a.provider];
+  if(a.conn==='github')return SRV.authed&&SRV.github;
+  return true;
+}
+async function loadStatus(){
+  try{const r=await fetch('/api/status',{cache:'no-store'});SRV=r.ok?await r.json():{server:false}}catch(e){SRV={server:false}}
+}
+function serverCard(){
+  const ok=v=>v?'✅':'⬜';
+  if(!SRV.server)return `<div class="acard" style="margin-top:12px"><b>서버 연결 안 됨</b><p>이 주소에는 AI를 부를 서버가 없습니다. Vercel 주소(agent.cap89.com)에서 열면 API·GitHub 연결을 쓸 수 있습니다. 지금은 수동 전달만 됩니다.</p></div>`;
+  return `<div class="acard" style="margin-top:12px"><div class="row"><b style="flex:1">서버 상태</b>${SRV.authed?'<button class="mini" data-act="logout">로그아웃</button>':`<button class="mini g" data-act="login">로그인</button>`}</div>
+    <p>${ok(SRV.password)} 비밀번호(APP_PASSWORD) · ${ok(SRV.authed)} 로그인<br>${ok(SRV.anthropic)} Claude API 키 · ${ok(SRV.openai)} OpenAI API 키 · ${ok(SRV.github)} GitHub 토큰</p></div>`;
+}
+function loginForm(){
+  modal(`<h3>로그인</h3><p class="hint">AI 호출은 비용이 들어서 비밀번호를 아는 사람만 쓸 수 있습니다.</p>
+    <label>비밀번호</label><input id="fPw" type="password" autocomplete="current-password">
+    <div class="btns"><button class="pill ghost" data-act="close">취소</button><button class="pill" data-act="doLogin">로그인</button></div>`);
+}
+async function doLogin(){
+  const pw=document.getElementById('fPw')?.value||'';
+  try{const r=await fetch('/api/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({password:pw})});
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok){toast(d.error||'로그인 실패');return}
+    closeModal();await loadStatus();render();toast('로그인했습니다');
+  }catch(e){toast('서버에 연결할 수 없습니다')}
+}
+async function api(path,opts){
+  const r=await fetch(path,opts);const d=await r.json().catch(()=>({}));
+  if(r.status===401){SRV.authed=false;throw new Error('로그인이 필요합니다')}
+  if(!r.ok)throw new Error(d.error||('오류 '+r.status));
+  return d;
+}
+function contextText(r){
+  return r.messages.filter(m=>m.text&&m.type!=='sys').slice(-15).map(m=>`${m.from==='me'?S.me:(agent(m.from)?.name||'?')}: ${m.text}`).join('\n');
+}
+async function dispatch(r,t){
+  const a=agent(t.agentId);if(!a)return;
+  if(!SRV.server){t.error='서버가 없는 주소입니다';save();render();return}
+  if(!SRV.authed){t.error='로그인이 필요합니다';save();render();loginForm();return}
+  t.working=true;t.status='진행';save();render();
+  try{
+    if(a.conn==='api'){
+      const others=r.agentIds.map(agent).filter(Boolean).map(x=>x.name).join(', ');
+      const system=`당신은 팀 채팅방 "${r.name}"의 참여자 "${a.name}"입니다. 역할: ${a.role||'도우미'}.${r.repo?` 프로젝트 저장소: ${r.repo}.`:''} 함께 있는 참여자: ${S.me}(사람), ${others}. 한국어로, 채팅 메시지답게 간결하게 답하세요. 자기 이름을 앞에 붙이지 마세요.`;
+      const prompt=`[최근 대화]\n${contextText(r)}\n\n[${S.me}가 나(${a.name})에게 한 요청]\n${t.text}`;
+      const d=await api('/api/chat',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({provider:a.provider,model:a.model,system,prompt})});
+      r.messages.push({id:uid(),from:a.id,text:d.text,ts:now()});t.status='완료';t.error='';
+    }else if(a.conn==='github'){
+      if(!r.repo)throw new Error('방에 깃허브 저장소를 먼저 연결하세요');
+      const d=await api('/api/github-task',{method:'POST',headers:{'content-type':'application/json'},
+        body:JSON.stringify({repo:r.repo,mention:a.mention,title:t.text.replace(/@\S+\s?/g,'').slice(0,100),request:t.text,context:contextText(r),room:r.name})});
+      t.issueNumber=d.number;t.issueUrl=d.url;t.lastComment=0;t.error='';
+      r.messages.push({id:uid(),type:'sys',text:`${a.name}에게 ${r.repo} 이슈 #${d.number}로 일을 넘겼습니다. 결과는 자동으로 확인합니다.`,ts:now()});
+    }
+  }catch(e){t.error=e.message;t.status='대기'}
+  t.working=false;save();render();
+}
+async function ghCheck(r,t,manual){
+  const a=agent(t.agentId);
+  try{
+    const d=await api(`/api/github-updates?repo=${encodeURIComponent(r.repo)}&issue=${t.issueNumber}&since=${t.lastComment||0}`);
+    d.comments.forEach(c=>{
+      t.lastComment=Math.max(t.lastComment||0,c.id);
+      if(!c.bot)return;
+      const txt=c.body.length>1500?c.body.slice(0,1500)+'…':c.body;
+      r.messages.push({id:uid(),from:t.agentId,text:`${txt}\n\n(GitHub 이슈 #${t.issueNumber} 댓글)`,ts:now()});
+    });
+    if(d.state==='closed'){t.status='완료';r.messages.push({id:uid(),type:'sys',text:`${r.repo} 이슈 #${t.issueNumber}이 닫혔습니다.`,ts:now()})}
+    if(manual&&!d.comments.some(c=>c.bot))toast(`${a?.name||''}의 새 답이 아직 없습니다`);
+    save();render();
+  }catch(e){if(manual)toast(e.message)}
+}
+setInterval(()=>{if(!SRV.authed)return;S.rooms.forEach(r=>r.tasks.filter(t=>t.issueUrl&&t.status!=='완료').forEach(t=>ghCheck(r,t,false)))},60000);
+loadStatus().then(render);
 render();
 </script>
 </body>
