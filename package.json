@@ -2,5 +2,8 @@
   "name": "agent-room",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=18" }
+  "engines": { "node": ">=18" },
+  "dependencies": {
+    "@vercel/functions": "^4.0.1"
+  }
 }

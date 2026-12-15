@@ -63,3 +63,30 @@ export async function gh(path, opts = {}) {
   if (!r.ok) throw new Error(`GitHub 오류 ${r.status}: ${data.message || ''}`);
   return data;
 }
+
+// 서버 함수에서 공통으로 쓰는 AI 호출 (텔레그램 봇 등)
+export async function callModel({ provider = 'anthropic', model, system = '', messages, maxTokens = 2000 }) {
+  if (provider === 'anthropic') {
+    if (!process.env.ANTHROPIC_API_KEY) throw new Error('서버에 ANTHROPIC_API_KEY가 없습니다.');
+    const r = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+      body: JSON.stringify({ model: model || 'claude-sonnet-5-5', max_tokens: maxTokens, system, messages }),
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error?.message || 'Anthropic 오류 ' + r.status);
+    return (d.content || []).filter(c => c.type === 'text').map(c => c.text).join('\n').trim();
+  }
+  if (provider === 'openai') {
+    if (!process.env.OPENAI_API_KEY) throw new Error('서버에 OPENAI_API_KEY가 없습니다.');
+    const r = await fetch('https://api.openai.com/v1/chat/completions', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${process.env.OPENAI_API_KEY}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ model: model || 'chat-latest', messages: [{ role: 'system', content: system }, ...messages] }),
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error?.message || 'OpenAI 오류 ' + r.status);
+    return (d.choices?.[0]?.message?.content || '').trim();
+  }
+  throw new Error('지원하지 않는 제공사입니다: ' + provider);
+}

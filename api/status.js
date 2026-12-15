@@ -9,5 +9,6 @@ export default function handler(req, res) {
     anthropic: !!process.env.ANTHROPIC_API_KEY,
     openai: !!process.env.OPENAI_API_KEY,
     github: !!process.env.GH_TOKEN,
+    telegram: !!process.env.TELEGRAM_BOT_TOKEN,
   });
 }
